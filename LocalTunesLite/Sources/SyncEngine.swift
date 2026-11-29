@@ -577,6 +577,8 @@ final class SyncEngine {
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
     // MARK: Merging server rows into a local playlist
 
     /// Rows the server sent. A row we already have is updated (that is how a moved song arrives: same id, new sort order).
