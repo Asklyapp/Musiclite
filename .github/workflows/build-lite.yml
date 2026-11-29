@@ -1,0 +1,82 @@
+name: Build IPA (iOS 12 Lite)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"          # must match the Python inside the app (pre-compiled .pyc files)
+
+      # BeeWare's ready-made Python for iOS needs iOS 13+. For iOS 12 it is built here from their sources with a lower minimum.
+      # The result is cached, so only the first run is slow (about 30-60 minutes).
+      - name: Cache Python for iOS 12
+        id: pycache
+        uses: actions/cache@v4
+        with:
+          path: Python.xcframework
+          key: python-ios12-3.12-v1
+      - name: Build Python for iOS 12 (BeeWare Python-Apple-support, minimum iOS 12.0)
+        id: pybuild
+        if: steps.pycache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          git clone --depth 1 --branch 3.12 https://github.com/beeware/Python-Apple-support.git pas
+          cd pas
+          make iOS "VERSION_MIN-iOS=12.0"
+          TAR=$(ls dist/*iOS*.tar.gz | head -1)
+          echo "built: $TAR"
+          cd ..
+          tar xzf "pas/$TAR" Python.xcframework
+          rm -rf Python.xcframework/lib/python3.*/test
+          python -m compileall -q -j 0 --invalidation-mode unchecked-hash Python.xcframework/lib || true
+
+      - name: yt-dlp + certificates
+        run: |
+          python -m pip install --upgrade --pre --target app_packages yt-dlp certifi
+          EJS=$(python - <<'PYEOF'
+          import sys, importlib.metadata as m
+          sys.path.insert(0, "app_packages")
+          for r in (m.requires("yt-dlp") or []):
+              if r.lower().replace("_", "-").startswith("yt-dlp-ejs"):
+                  print(r.split(";")[0].strip()); break
+          PYEOF
+          )
+          python -m pip install --upgrade --no-deps --target app_packages "${EJS:-yt-dlp-ejs}" || true
+          python -m compileall -q -j 0 --invalidation-mode unchecked-hash app_packages || true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project (without Python if it could not be built)
+        run: |
+          if [ ! -d Python.xcframework ]; then
+            echo "::warning::Python for iOS 12 could not be built. The app is built without it: local songs and playlists work, online songs do not."
+            pip install pyyaml
+            python - <<'PYEOF'
+          import yaml
+          d = yaml.safe_load(open("project-lite.yml"))
+          t = d["targets"]["LocalTunesLite"]
+          t["dependencies"] = [x for x in t["dependencies"] if "framework" not in x]
+          t.pop("postBuildScripts", None)
+          yaml.safe_dump(d, open("project-lite.yml", "w"))
+          PYEOF
+          fi
+          xcodegen generate --spec project-lite.yml
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project LocalTunesLite.xcodeproj -scheme LocalTunesLite \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/LocalTunesLite.app Payload/
+          zip -qry BlackBerryMusicLite.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlackBerryMusicLite-ipa
+          path: BlackBerryMusicLite.ipa
