@@ -205,7 +205,9 @@ enum Icon {
 enum Theme {
     static let accent = UIColor(red: 1.0, green: 0.176, blue: 0.333, alpha: 1)     // pink-red
     static let secondary = UIColor(white: 0.45, alpha: 1)
-    static let placeholder = UIColor(white: 0.9, alpha: 1)
+    static let placeholder = UIColor(white: 0.92, alpha: 1)
+    static let groupedBackground = UIColor(white: 0.965, alpha: 1)
+    static let accentSoft = UIColor(red: 1.0, green: 0.176, blue: 0.333, alpha: 0.10)
 }
 
 extension UIViewController {

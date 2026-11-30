@@ -11,10 +11,12 @@ built, just without Python (local songs and playlists work, online songs don't).
 - Playlist sync with the same server (same outbox logic as the main app; pulls when the app opens, the Playlists tab opens, or you pull to refresh)
 - Listen Now (charts), Search, Albums, Artists, Library, Playlists (create, rename, delete, reorder, favorites, download all)
 - Local files from the Files folder, downloaded songs (play offline)
-- Basic crossfade (0-12 s, Settings), shuffle, repeat, queue, lock screen / Control Center controls
+- Transitions (Settings > Playback): Off, Crossfade (0-12 s) or **Automix** (the older, stem-less C++ planner + Rubber Band from the main app: beat-matched transitions pre-rendered while a song plays; falls back to a plain crossfade if not ready in time; log in Files > BB Music Lite > automix-log.txt)
+- Shuffle, repeat, queue, lock screen / Control Center controls
+- Newer look: large titles, covers in carousels, floating mini player, blurred full-screen player
 
 ## What it leaves out on purpose
-Automix, Rubber Band, lyrics (also on the lock screen), liquid glass, Live Activities, volume normalization,
+Lyrics (also on the lock screen), liquid glass, Live Activities, volume normalization,
 YouTube sign-in (age-restricted songs won't play), realtime push sync, recents sync, AI playlists.
 
 ## Why it is separate

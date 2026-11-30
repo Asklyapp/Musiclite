@@ -8,9 +8,10 @@ final class ArtView: UIImageView {
         contentMode = .scaleAspectFill
         clipsToBounds = true
         backgroundColor = Theme.placeholder
-        layer.cornerRadius = 6
+        layer.cornerRadius = 8
     }
     required init?(coder: NSCoder) { fatalError() }
+    convenience init() { self.init(frame: .zero) }
 
     func show(_ t: Track?, maxPixel: CGFloat = 200) { show(url: t?.artworkURL, local: t?.artwork, key: t?.id ?? "", maxPixel: maxPixel) }
 
@@ -41,8 +42,8 @@ final class SongCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        title.font = .systemFont(ofSize: 16)
-        sub.font = .systemFont(ofSize: 13)
+        title.font = .systemFont(ofSize: 17, weight: .medium)
+        sub.font = .systemFont(ofSize: 14)
         sub.textColor = Theme.secondary
         status.font = .systemFont(ofSize: 11)
         status.textColor = Theme.secondary
@@ -55,8 +56,8 @@ final class SongCell: UITableViewCell {
         NSLayoutConstraint.activate([
             art.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
             art.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            art.widthAnchor.constraint(equalToConstant: 48), art.heightAnchor.constraint(equalToConstant: 48),
-            texts.leadingAnchor.constraint(equalTo: art.trailingAnchor, constant: 12),
+            art.widthAnchor.constraint(equalToConstant: 52), art.heightAnchor.constraint(equalToConstant: 52),
+            texts.leadingAnchor.constraint(equalTo: art.trailingAnchor, constant: 14),
             texts.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             status.leadingAnchor.constraint(equalTo: texts.trailingAnchor, constant: 6),
             status.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
@@ -64,8 +65,9 @@ final class SongCell: UITableViewCell {
             more.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
             more.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             more.widthAnchor.constraint(equalToConstant: 36), more.heightAnchor.constraint(equalToConstant: 44),
-            contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: 64)
+            contentView.heightAnchor.constraint(greaterThanOrEqualToConstant: 68)
         ])
+        separatorInset = UIEdgeInsets(top: 0, left: 82, bottom: 0, right: 0)
     }
     required init?(coder: NSCoder) { fatalError() }
     @objc private func tapMore() { onMore?() }
@@ -111,8 +113,8 @@ final class PlayHeader: UIView {
     init(width: CGFloat) {
         super.init(frame: CGRect(x: 0, y: 0, width: width, height: 64))
         autoresizingMask = [.flexibleWidth]
-        let play = Self.button("Play", Icon.play.image(20, color: .white), #selector(playTap))
-        let shuf = Self.button("Shuffle", Icon.shuffle.image(20, color: .white), #selector(shuffleTap))
+        let play = Self.button("Play", Icon.play.image(20, color: Theme.accent), #selector(playTap))
+        let shuf = Self.button("Shuffle", Icon.shuffle.image(20, color: Theme.accent), #selector(shuffleTap))
         let stack = UIStackView(arrangedSubviews: [play, shuf])
         stack.axis = .horizontal; stack.spacing = 12; stack.distribution = .fillEqually
         stack.frame = bounds.insetBy(dx: 16, dy: 10)
@@ -125,10 +127,10 @@ final class PlayHeader: UIView {
         let b = UIButton(type: .custom)
         b.setTitle("  " + t, for: .normal)
         b.setImage(icon, for: .normal)
-        b.setTitleColor(.white, for: .normal)
-        b.titleLabel?.font = .boldSystemFont(ofSize: 16)
-        b.backgroundColor = Theme.accent
-        b.layer.cornerRadius = 10
+        b.setTitleColor(Theme.accent, for: .normal)
+        b.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        b.backgroundColor = Theme.accentSoft
+        b.layer.cornerRadius = 12
         return b
     }
     @objc private func playTap() { onPlay?() }
@@ -201,7 +203,7 @@ class SongListViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.register(SongCell.self, forCellReuseIdentifier: SongCell.id)
-        tableView.rowHeight = 64
+        tableView.rowHeight = 68
         let nc = NotificationCenter.default
         observers.append(nc.addObserver(forName: .playerChanged, object: nil, queue: .main) { [weak self] _ in self?.tableView.reloadData() })
         observers.append(nc.addObserver(forName: .fileReady, object: nil, queue: .main) { [weak self] _ in self?.tableView.reloadData() })
@@ -228,4 +230,102 @@ class SongListViewController: UITableViewController {
         tableView.deselectRow(at: indexPath, animated: true)
         LitePlayer.shared.play(tracks, startAt: indexPath.row)
     }
+}
+
+
+// MARK: - Section headers and horizontal carousels (the look of the new Music app)
+
+enum SectionHeader {
+    static func make(_ text: String, width: CGFloat) -> UIView {
+        let v = UIView(frame: CGRect(x: 0, y: 0, width: width, height: 46))
+        v.backgroundColor = .white
+        let l = UILabel(frame: CGRect(x: 16, y: 10, width: width - 32, height: 30))
+        l.autoresizingMask = [.flexibleWidth]
+        l.text = text
+        l.font = .systemFont(ofSize: 22, weight: .bold)
+        v.addSubview(l)
+        return v
+    }
+}
+
+struct CardItem {
+    var title: String
+    var subtitle: String
+    var url: URL? = nil
+    var local: UIImage? = nil
+    var key: String
+    var round = false
+}
+
+final class CardCell: UICollectionViewCell {
+    static let id = "CardCell"
+    private let art = ArtView()
+    private let title = UILabel()
+    private let sub = UILabel()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        title.font = .systemFont(ofSize: 15, weight: .medium)
+        sub.font = .systemFont(ofSize: 13); sub.textColor = Theme.secondary
+        for v in [art, title, sub] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; contentView.addSubview(v) }
+        NSLayoutConstraint.activate([
+            art.topAnchor.constraint(equalTo: contentView.topAnchor), art.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            art.trailingAnchor.constraint(equalTo: contentView.trailingAnchor), art.heightAnchor.constraint(equalTo: contentView.widthAnchor),
+            title.topAnchor.constraint(equalTo: art.bottomAnchor, constant: 8),
+            title.leadingAnchor.constraint(equalTo: contentView.leadingAnchor), title.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            sub.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 1),
+            sub.leadingAnchor.constraint(equalTo: contentView.leadingAnchor), sub.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        art.layer.cornerRadius = isRound ? contentView.bounds.width / 2 : 10
+    }
+    private var isRound = false
+    func configure(_ c: CardItem) {
+        isRound = c.round
+        title.text = c.title; sub.text = c.subtitle
+        title.textAlignment = c.round ? .center : .natural
+        sub.textAlignment = c.round ? .center : .natural
+        art.show(url: c.url, local: c.local, key: c.key, maxPixel: 360)
+        setNeedsLayout()
+    }
+}
+
+/// One table row that holds a horizontally scrolling row of covers.
+final class CarouselCell: UITableViewCell, UICollectionViewDataSource, UICollectionViewDelegate {
+    static let id = "CarouselCell"
+    static var cardSize: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 184 : 150 }
+    static var height: CGFloat { cardSize + 60 }
+    var items: [CardItem] = [] { didSet { collection.reloadData() } }
+    var onSelect: ((Int) -> Void)?
+    private let collection: UICollectionView
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        let layout = UICollectionViewFlowLayout()
+        layout.scrollDirection = .horizontal
+        layout.itemSize = CGSize(width: CarouselCell.cardSize, height: CarouselCell.cardSize + 50)
+        layout.minimumLineSpacing = 14
+        layout.sectionInset = UIEdgeInsets(top: 4, left: 16, bottom: 0, right: 16)
+        collection = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        selectionStyle = .none
+        collection.backgroundColor = .clear
+        collection.showsHorizontalScrollIndicator = false
+        collection.register(CardCell.self, forCellWithReuseIdentifier: CardCell.id)
+        collection.dataSource = self; collection.delegate = self
+        collection.frame = contentView.bounds
+        collection.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        contentView.addSubview(collection)
+        separatorInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: .greatestFiniteMagnitude)    // no line under a carousel
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func collectionView(_ cv: UICollectionView, numberOfItemsInSection section: Int) -> Int { items.count }
+    func collectionView(_ cv: UICollectionView, cellForItemAt ip: IndexPath) -> UICollectionViewCell {
+        let c = cv.dequeueReusableCell(withReuseIdentifier: CardCell.id, for: ip) as! CardCell
+        c.configure(items[ip.item])
+        return c
+    }
+    func collectionView(_ cv: UICollectionView, didSelectItemAt ip: IndexPath) { onSelect?(ip.item) }
 }

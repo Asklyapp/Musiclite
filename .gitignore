@@ -1,0 +1,8 @@
+.DS_Store
+build/
+*.xcodeproj
+
+# Online mode (downloaded by the workflow)
+Python.xcframework/
+app_packages/
+ios-python.tar.gz

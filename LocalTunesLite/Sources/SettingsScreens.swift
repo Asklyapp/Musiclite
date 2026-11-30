@@ -64,6 +64,7 @@ final class SettingsViewController: UITableViewController {
     private var obs: [NSObjectProtocol] = []
     private let xfadeLabel = UILabel()
     private let xfadeSlider = UISlider()
+    private let modeControl = UISegmentedControl(items: ["Off", "Crossfade", "Automix"])
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -74,22 +75,29 @@ final class SettingsViewController: UITableViewController {
         }
         xfadeSlider.minimumValue = 0; xfadeSlider.maximumValue = 12
         xfadeSlider.addTarget(self, action: #selector(xfadeChanged), for: .valueChanged)
+        modeControl.addTarget(self, action: #selector(modeChanged), for: .valueChanged)
     }
     deinit { obs.forEach { NotificationCenter.default.removeObserver($0) } }
     override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); tableView.reloadData() }
 
+    private static let modes = ["off", "crossfade", "automix"]
+    @objc private func modeChanged() {
+        LitePlayer.shared.mixMode = Self.modes[max(0, min(2, modeControl.selectedSegmentIndex))]
+        tableView.reloadSections(IndexSet(integer: 1), with: .none)
+    }
+
     @objc private func xfadeChanged() {
         let v = (Double(xfadeSlider.value)).rounded()
         LitePlayer.shared.crossfade = v
-        xfadeLabel.text = v == 0 ? "Crossfade: off" : "Crossfade: \(Int(v)) seconds"
+        xfadeLabel.text = LitePlayer.shared.mixMode == "automix" ? "Fallback crossfade: \(Int(v)) seconds" : (v == 0 ? "Crossfade: off" : "Crossfade: \(Int(v)) seconds")
     }
 
     override func numberOfSections(in tableView: UITableView) -> Int { 3 }
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? { ["BlackBerry ID", "Playback", "Storage"][section] }
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        section == 1 ? "This is the lightweight version for older iPads: basic crossfade only, no Automix." : nil
+        section == 1 ? "Automix plans a beat-matched transition for each pair of songs while the current one plays. It analyses songs in the background, so it can take a minute on an older iPad; if a transition is not ready in time, a plain crossfade is used. The log is in Files > BB Music Lite > automix-log.txt." : nil
     }
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { section == 0 ? 2 : (section == 1 ? 1 : 2) }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { section == 0 ? 2 : (section == 1 ? 2 : 2) }
 
     override func tableView(_ tableView: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
         let c = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
@@ -103,11 +111,22 @@ final class SettingsViewController: UITableViewController {
             let st = SyncEngine.shared.status()
             c.textLabel?.text = "Sync Playlists"
             c.detailTextLabel?.text = !AccountStore.shared.isSignedIn ? "Sign in first" : (SyncEngine.shared.wantsSync ? (st.busy ? "Syncing\u{2026}" : "On") : "Off")
+        case (1, 0):
+            c.selectionStyle = .none; c.accessoryType = .none
+            modeControl.selectedSegmentIndex = Self.modes.firstIndex(of: LitePlayer.shared.mixMode) ?? 1
+            modeControl.removeFromSuperview(); modeControl.translatesAutoresizingMaskIntoConstraints = false
+            c.contentView.addSubview(modeControl)
+            NSLayoutConstraint.activate([
+                modeControl.topAnchor.constraint(equalTo: c.contentView.topAnchor, constant: 10),
+                modeControl.bottomAnchor.constraint(equalTo: c.contentView.bottomAnchor, constant: -10),
+                modeControl.leadingAnchor.constraint(equalTo: c.contentView.layoutMarginsGuide.leadingAnchor),
+                modeControl.trailingAnchor.constraint(equalTo: c.contentView.layoutMarginsGuide.trailingAnchor)
+            ])
         case (1, _):
             c.selectionStyle = .none; c.accessoryType = .none
             let v = LitePlayer.shared.crossfade
             xfadeSlider.value = Float(v)
-            xfadeLabel.text = v == 0 ? "Crossfade: off" : "Crossfade: \(Int(v)) seconds"
+            xfadeLabel.text = LitePlayer.shared.mixMode == "automix" ? "Fallback crossfade: \(Int(v)) seconds" : (v == 0 ? "Crossfade: off" : "Crossfade: \(Int(v)) seconds")
             xfadeLabel.font = .systemFont(ofSize: 16)
             for sub in [xfadeLabel, xfadeSlider] as [UIView] { sub.removeFromSuperview(); sub.translatesAutoresizingMaskIntoConstraints = false; c.contentView.addSubview(sub) }
             NSLayoutConstraint.activate([

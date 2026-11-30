@@ -23,7 +23,9 @@ final class ListenNowViewController: UITableViewController {
         super.viewDidLoad()
         tableView.register(SongCell.self, forCellReuseIdentifier: SongCell.id)
         tableView.register(RowCell.self, forCellReuseIdentifier: RowCell.id)
-        tableView.rowHeight = 64
+        tableView.register(CarouselCell.self, forCellReuseIdentifier: CarouselCell.id)
+        tableView.rowHeight = 68
+        tableView.tableFooterView = UIView()
         refreshControl = UIRefreshControl()
         refreshControl?.addTarget(self, action: #selector(load), for: .valueChanged)
         let nc = NotificationCenter.default
@@ -53,9 +55,18 @@ final class ListenNowViewController: UITableViewController {
         guard section < sections.count else { return nil }
         switch sections[section] { case .recent: return "Recently Played"; case .songs: return "Top Songs"; case .albums: return "Top Albums"; case .artists: return "Top Artists" }
     }
+    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard let t = self.tableView(tableView, titleForHeaderInSection: section) else { return nil }
+        return SectionHeader.make(t, width: tableView.bounds.width)
+    }
+    override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat { section < sections.count ? 46 : 0 }
+    override func tableView(_ tableView: UITableView, heightForRowAt ip: IndexPath) -> CGFloat {
+        guard ip.section < sections.count else { return 64 }
+        switch sections[ip.section] { case .songs: return 68; default: return CarouselCell.height }
+    }
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         guard section < sections.count else { return 1 }
-        switch sections[section] { case .recent: return recent.count; case .songs: return chart.songs.count; case .albums: return chart.albums.count; case .artists: return chart.artists.count }
+        switch sections[section] { case .songs: return chart.songs.count; default: return 1 }       // the others are one carousel row
     }
     override func tableView(_ tableView: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
         guard ip.section < sections.count else {
@@ -65,34 +76,33 @@ final class ListenNowViewController: UITableViewController {
             return c
         }
         switch sections[ip.section] {
-        case .recent, .songs:
-            let list = sections[ip.section] == .recent ? recent : chart.songs
-            let t = list[ip.row]
+        case .songs:
+            let t = chart.songs[ip.row]
             let c = tableView.dequeueReusableCell(withIdentifier: SongCell.id, for: ip) as! SongCell
             c.configure(t, playing: LitePlayer.shared.current == t)
             c.onMore = { [weak self, weak c] in guard let s = self else { return }; SongActions.present(for: t, from: s, source: c?.more) }
             return c
+        case .recent:
+            let c = tableView.dequeueReusableCell(withIdentifier: CarouselCell.id, for: ip) as! CarouselCell
+            c.items = recent.map { CardItem(title: $0.title, subtitle: $0.artist, url: $0.artworkURL, local: $0.artwork, key: $0.id) }
+            c.onSelect = { [weak self] i in guard let s = self, i < s.recent.count else { return }; LitePlayer.shared.play(s.recent, startAt: i) }
+            return c
         case .albums:
-            let a = chart.albums[ip.row]
-            let c = tableView.dequeueReusableCell(withIdentifier: RowCell.id, for: ip) as! RowCell
-            c.textLabel?.text = a.title; c.detailTextLabel?.text = a.artist; c.art.show(url: a.cover); c.accessoryType = .disclosureIndicator
+            let c = tableView.dequeueReusableCell(withIdentifier: CarouselCell.id, for: ip) as! CarouselCell
+            c.items = chart.albums.map { CardItem(title: $0.title, subtitle: $0.artist, url: $0.cover, key: "al\($0.id)") }
+            c.onSelect = { [weak self] i in guard let s = self, i < s.chart.albums.count else { return }; s.navigationController?.pushViewController(AlbumViewController(album: s.chart.albums[i]), animated: true) }
             return c
         case .artists:
-            let a = chart.artists[ip.row]
-            let c = tableView.dequeueReusableCell(withIdentifier: RowCell.id, for: ip) as! RowCell
-            c.textLabel?.text = a.name; c.detailTextLabel?.text = "Artist"; c.art.show(url: a.picture); c.art.layer.cornerRadius = 24; c.accessoryType = .disclosureIndicator
+            let c = tableView.dequeueReusableCell(withIdentifier: CarouselCell.id, for: ip) as! CarouselCell
+            c.items = chart.artists.map { CardItem(title: $0.name, subtitle: "Artist", url: $0.picture, key: "ar\($0.id)", round: true) }
+            c.onSelect = { [weak self] i in guard let s = self, i < s.chart.artists.count else { return }; s.navigationController?.pushViewController(ArtistViewController(artist: s.chart.artists[i]), animated: true) }
             return c
         }
     }
     override func tableView(_ tableView: UITableView, didSelectRowAt ip: IndexPath) {
         tableView.deselectRow(at: ip, animated: true)
         guard ip.section < sections.count else { return }
-        switch sections[ip.section] {
-        case .recent: LitePlayer.shared.play(recent, startAt: ip.row)
-        case .songs: LitePlayer.shared.play(chart.songs, startAt: ip.row)
-        case .albums: navigationController?.pushViewController(AlbumViewController(album: chart.albums[ip.row]), animated: true)
-        case .artists: navigationController?.pushViewController(ArtistViewController(artist: chart.artists[ip.row]), animated: true)
-        }
+        if sections[ip.section] == .songs { LitePlayer.shared.play(chart.songs, startAt: ip.row) }       // carousels handle their own taps
     }
 }
 
@@ -162,7 +172,7 @@ final class SearchViewController: UITableViewController, UISearchBarDelegate {
         super.viewDidLoad()
         tableView.register(SongCell.self, forCellReuseIdentifier: SongCell.id)
         tableView.register(RowCell.self, forCellReuseIdentifier: RowCell.id)
-        tableView.rowHeight = 64
+        tableView.rowHeight = 68
         tableView.keyboardDismissMode = .onDrag
         search.obscuresBackgroundDuringPresentation = false
         search.hidesNavigationBarDuringPresentation = false
@@ -206,6 +216,11 @@ final class SearchViewController: UITableViewController, UISearchBarDelegate {
         guard section < sections.count else { return nil }
         switch sections[section] { case .songs: return "Songs"; case .artists: return "Artists"; case .albums: return "Albums" }
     }
+    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard let t = self.tableView(tableView, titleForHeaderInSection: section) else { return nil }
+        return SectionHeader.make(t, width: tableView.bounds.width)
+    }
+    override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat { section < sections.count ? 46 : 0 }
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         guard section < sections.count else { return 1 }
         switch sections[section] { case .songs: return results.songs.count; case .artists: return results.artists.count; case .albums: return results.albums.count }

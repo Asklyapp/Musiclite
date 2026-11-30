@@ -76,7 +76,7 @@ final class PlaylistsViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.register(RowCell.self, forCellReuseIdentifier: RowCell.id)
-        tableView.rowHeight = 64
+        tableView.rowHeight = 68
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(add))
         refreshControl = UIRefreshControl()
         refreshControl?.addTarget(self, action: #selector(pull), for: .valueChanged)
@@ -145,7 +145,7 @@ final class PlaylistViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.register(SongCell.self, forCellReuseIdentifier: SongCell.id)
-        tableView.rowHeight = 64
+        tableView.rowHeight = 68
         let h = PlayHeader(width: view.bounds.width)
         h.onPlay = { [weak self] in guard let s = self, !s.rows.isEmpty else { return }; LitePlayer.shared.play(s.rows.map { $0.track }) }
         h.onShuffle = { [weak self] in guard let s = self, !s.rows.isEmpty else { return }; LitePlayer.shared.play(s.rows.map { $0.track }, startAt: Int.random(in: 0..<s.rows.count), shuffled: true) }

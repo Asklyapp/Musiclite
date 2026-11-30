@@ -89,7 +89,9 @@ static NSString *Start(void) {
     PyPreConfig_InitIsolatedConfig(&pre);
     PyConfig_InitIsolatedConfig(&cfg);
     pre.utf8_mode = 1;
-    cfg.use_system_logger = 1;
+#if PY_VERSION_HEX >= 0x030D0000
+    cfg.use_system_logger = 1;      // only exists in Python 3.13+
+#endif
     cfg.buffered_stdio = 0;
     cfg.write_bytecode = 0;            // the app bundle is read-only
     cfg.install_signal_handlers = 0;   // not on the main thread
